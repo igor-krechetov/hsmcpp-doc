@@ -20,6 +20,7 @@ hsmcpp Documentation
    features/features
    hsm-ide/doc/hsm-ide
    platforms/platforms
+   memory/memory
    code-generation/code-generation
    tools/tools
    faq/faq

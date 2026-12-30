@@ -82,6 +82,125 @@ dispatcher instance, it will be destroyed automatically during HSM
 object destruction. Clients can use one of the built-in dispatchers or
 implement their own.
 
+.. _platforms-dispatchcher-methods:
+
+Dispatcher Methods
+-------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Method
+     - Behavior
+   * - ``start()``
+     - Called by the HSM during ``initialize()``. Never blocks. Arms the dispatcher so it accepts and queues
+       events and begins processing them in the way defined by its driver (starts a thread, attaches to
+       the host loop, or does nothing more for caller-driven dispatchers). Calling it when the dispatcher
+       is already armed returns ``true``.
+   * - ``run()``
+     - Blocks until ``stop()`` is called. In ``DispatchMode::Blocking`` it runs the events loop in the
+       calling thread. In ``DispatchMode::Async`` it only waits for the dispatcher's own thread to finish
+       (replaces ``join()``).
+   * - ``dispatchEvents()``
+     - Processes the events that are currently pending and returns. The application is responsible for
+       calling it periodically.
+   * - ``stop()``
+     - Stops event processing. See the rules below.
+
+.. _platforms-dispatching-modes:
+
+Dispatching Modes
+-----------------
+
+Dispatchers differ in who owns the thread that processes the events queue (the *driver*):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 82
+
+   * - Driver
+     - Behavior
+   * - Threaded
+     - The dispatcher creates its own thread (or RTOS task) and processes events on it.
+   * - Hosted
+     - Events are processed by an event loop that already exists in the application (GLib, Qt).
+   * - Caller-driven
+     - Events are processed in the application's own thread, either by a blocking ``run()`` call or by
+       periodic calls to ``dispatchEvents()``.
+
+
+
+Dispatchers that can be driven either by their own thread or by the caller take a ``DispatchMode``
+argument in the constructor:
+
+.. code-block::  c++
+
+   enum class DispatchMode {
+       Async,     // default: dispatcher creates its own thread
+       Blocking   // events are processed inside run(), in the caller's thread
+   };
+
+   static std::shared_ptr<HsmEventDispatcherSTD> create(DispatchMode mode = DispatchMode::Async,
+                                                        const size_t eventsCacheSize = DISPATCHER_DEFAULT_EVENTS_CACHESIZE);
+
+The mode can't be changed after construction. Application code is the same for both modes:
+
+.. code-block::  c++
+
+   auto dispatcher = HsmEventDispatcherSTD::create(DispatchMode::Blocking);
+
+   hsm.initialize(dispatcher);
+   dispatcher->run();
+
+Rules:
+
+- Selecting a dispatcher that is not supported by the chosen platform (see `Supported Platforms`_) is a
+  configuration error and fails during CMake configuration.
+- ``stop()`` is always safe to call from any thread and from within a callback. If the dispatcher is not
+  running, it does nothing. It can be called in two modes:
+
+  - *non-blocking*: requests a stop and returns immediately;
+  - *blocking*: returns only after event processing has actually stopped.
+
+- ``run()`` can be called again after a stop. It restarts dispatching if the dispatcher is not already running.
+  Calling ``run()`` while another ``run()`` is active returns ``false``.
+- ``run()`` is supported only by some dispatchers (see the dispatchers table above). Dispatchers that are *hosted* by an
+  external event loop (GLib, Glibmm, Qt) don't provide it, because the loop is owned by the framework.
+
+HSM behavior depending on ``DispatchMode``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
+
+   * - 
+     - ``DispatchMode::Async`` (default)
+     - ``DispatchMode::Blocking``
+   * - Thread that processes events
+     - Thread (or task) created by the dispatcher.
+     - Thread that called ``run()``.
+   * - Thread that executes HSM callbacks
+     - Thread created by the dispatcher.
+     - Thread that called ``run()``.
+   * - Callbacks start executing
+     - Right after ``hsm.initialize()``. This includes the entry action of the initial state.
+     - Only after ``run()`` is called. Events emitted before that are queued.
+   * - ``run()``
+     - Waits for the dispatcher's thread to finish (until ``stop()`` is called). Doesn't process events itself.
+     - Processes events until ``stop()`` is called.
+   * - Application thread after ``hsm.initialize()``
+     - Free to continue. Calling ``run()`` is optional and only needed to keep the thread alive.
+     - Must call ``run()``, otherwise no events are processed. ``run()`` doesn't return until ``stop()``,
+       so further application logic has to be driven from HSM callbacks or other threads.
+
+.. warning:: A synchronous transition waits until the event is processed. Because of that, it must never be
+             requested from the thread that processes events (see the table above). The same applies to
+             any other blocking call that waits for HSM to process an event. This restriction is not specific to
+             ``DispatchMode``: for hosted dispatchers (GLib, Glibmm, Qt) it applies to the thread running the
+             host event loop, and for ``dispatchEvents()`` based dispatchers to the thread that calls it.
+
+
 
 .. _platforms-builtin-dispatchers:
 
@@ -90,38 +209,34 @@ Built-in Dispatchers
 
 Currently hsmcpp includes the following dispatchers (all of them are derived from :hsmcpp:`HsmEventDispatcherBase`):
 
-.. list-table::
-   :header-rows: 1
-   :widths: 28 12 18 42
+The *Threaded*, *Hosted* and *Caller-driven* columns show which driver each dispatcher supports
+(see :ref:`platforms-dispatching-modes`). Unsupported combinations are rejected during CMake configuration.
 
-   * - Dispatcher
-     - Creates Thread
-     - Create / Init / Delete
-     - Details
-   * - :hsmcpp:`HsmEventDispatcherSTD`
-     - |ok|
-     - anywhere
-     - Internally starts std::thread and uses it to dispatch HSM events.
-   * - :hsmcpp:`HsmEventDispatcherGLib`
-     - |na|
-     - event loop
-     - Dispatches hsm events through Glib main loop.
-   * - :hsmcpp:`HsmEventDispatcherGLibmm`
-     - |na|
-     - event loop
-     - Same as HsmEventDispatcherGLib, but uses Glibmm (C++ wrapper over Glib) and Glib::Dispatcher to handle events.
-   * - :hsmcpp:`HsmEventDispatcherQt`
-     - |na|
-     - event loop
-     - Dispatches hsm events through main Qt event loop.
-   * - :hsmcpp:`HsmEventDispatcherArduino`
-     - |na|
-     - anywhere
-     - Dispatches hsm events every time dispatchEvents() method is called in Arduino's loop() function.
-   * - :hsmcpp:`HsmEventDispatcherFreeRTOS`
-     - |ok|
-     - FreeRTOS Task
-     - Internally starts FreeRTOS task and uses it to dispatch HSM events.
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| Dispatcher                                | Modes                                                    | Create / Init / Delete | Details                                            |
+|                                           +----------+--------+---------------+----------------------+                        |                                                    |
+|                                           | Threaded | Hosted | Caller-driven | Caller-driven        |                        |                                                    |
+|                                           |          |        | ``run()``     | ``dispatchEvents()`` |                        |                                                    |
++===========================================+==========+========+===============+======================+========================+====================================================+
+| :hsmcpp:`HsmEventDispatcherSTD`           | |ok|     | |na|   | |ok|          | |na|                 | anywhere               | Uses std::thread to dispatch HSM events.           |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| :hsmcpp:`HsmEventDispatcherFreeRTOS`      | |ok|     | |na|   | |ok|          | |na|                 | FreeRTOS Task          | Uses a FreeRTOS task to dispatch HSM events.       |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| :hsmcpp:`HsmEventDispatcherGLib`          | |na|     | |ok|   | |na|          | |na|                 | event loop             | Dispatches hsm events through Glib main loop.      |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| :hsmcpp:`HsmEventDispatcherGLibmm`        | |na|     | |ok|   | |na|          | |na|                 | event loop             | Same as HsmEventDispatcherGLib, but uses Glibmm    |
+|                                           |          |        |               |                      |                        | (C++ wrapper over Glib) and Glib::Dispatcher to    |
+|                                           |          |        |               |                      |                        | handle events.                                     |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| :hsmcpp:`HsmEventDispatcherQt`            | |na|     | |ok|   | |na|          | |na|                 | event loop             | Dispatches hsm events through main Qt event loop.  |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| :hsmcpp:`HsmEventDispatcherSingleThread`  | |na|     | |na|   | |ok|          | |ok|                 | anywhere               | Dispatches hsm events in the application's thread, |
+|                                           |          |        |               |                      |                        | either inside run() or every time dispatchEvents() |
+|                                           |          |        |               |                      |                        | is called.                                         |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
+| :hsmcpp:`HsmEventDispatcherArduino`       | |na|     | |na|   | |na|          | |ok|                 | anywhere               | Dispatches hsm events every time dispatchEvents()  |
+|                                           |          |        |               |                      |                        | method is called in Arduino's loop() function.     |
++-------------------------------------------+----------+--------+---------------+----------------------+------------------------+----------------------------------------------------+
 
 Since these dispatchers have dependencies on external libraries (and only
 one of them is usually needed) you need to explicitly enable them for
@@ -151,7 +266,7 @@ This dispatcher is compatible with all types of applications and should
 not interfere with existing event loops from other frameworks. If
 desirable it's also possible to use HsmEventDispatcherSTD as a
 replacement of your application main loop. To do so you need to call
-:hsmcpp:`HsmEventDispatcherSTD::join` to prevent main thread from exiting. For
+:hsmcpp:`HsmEventDispatcherSTD::run` (previously ``join()``) to prevent main thread from exiting. For
 reference see :repo-link:`/examples/00_helloworld/00_helloworld_std.cpp`.
 
 .. _platforms-dispatcher-glib:
