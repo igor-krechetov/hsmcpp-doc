@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+
+state S #LightGreen
+[*] --> S
+S --> P : E1
+state P {
+    state A
+    [*] --> A
+    --
+    state B
+    B : <b><color:#C00000>onEntering(): return false;</color></b>
+    [*] --> B
+}
+
+note bottom of S
+  <b>Before E1:</b> S is active
+end note
+
+@enduml

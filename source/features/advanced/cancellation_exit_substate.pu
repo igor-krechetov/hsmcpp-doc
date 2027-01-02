@@ -1,0 +1,15 @@
+@startuml
+left to right direction
+
+state Device {
+    state Flashing
+    note right of Flashing : onExiting() returns false\nwhile a write is in progress
+    [*] --> Idle
+    Idle --> Flashing : FLASH
+    Flashing --> Idle : DONE
+}
+
+[*] --> Device
+Device --> Off : POWER_OFF
+
+@enduml

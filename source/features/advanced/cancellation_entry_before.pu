@@ -1,0 +1,21 @@
+@startuml
+left to right direction
+
+state Idle #LightGreen
+state Heating
+state Logging #LightGreen
+
+Heating : <b><color:#C00000>onEntering():</color></b>
+Heating : <b><color:#C00000>return isSupplyOk(); // false</color></b>
+
+[*] --> Idle
+Idle --> Heating : START
+Idle --> Logging : START
+
+note bottom of Idle
+  <b>Entering callback, after START:</b>
+  Idle is restored and stays active
+  together with Logging
+end note
+
+@enduml

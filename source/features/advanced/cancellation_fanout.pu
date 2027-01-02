@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+
+[*] --> S
+S --> P1 : E1
+S --> P2 : E1
+S --> D : E1
+state P1 {
+    [*] --> A
+}
+state P2 {
+    [*] --> B
+    --
+    [*] --> C
+}
+
+@enduml

@@ -88,8 +88,9 @@ Option                                        Description
 **HSMBUILD_TARGET**                           Desired build output. Possible values: *library* (default), *platformio*, *arduinoide*
 **HSMBUILD_VERBOSE**                          Enable/disable HSM verbosity (usually OFF since it's only needed for hsmcpp development)
 **HSMBUILD_STRUCTURE_VALIDATION**             Enable/disable HSM structure validation (default ON)
-**HSMBUILD_THREAD_SAFETY**                    Enable/disable HSM thread safety (default ON)
+**HSMBUILD_THREAD_SAFETY**                    Enable/disable HSM thread safety (default ON, must be OFF for the *arduino* platform)
 **HSMBUILD_DEBUGGING**                        Enable/disable support for HSM debugging using hsmdebugger (default ON, recommended to turn off in production build)
+**HSMBUILD_PIC**                              Build hsmcpp libraries as position independent code (*-fPIC*). Default ON. Turn OFF only for non-PIC static builds (see below)
 **HSMBUILD_DISPATCHER_GLIB**                  Enable GLib dispatcher
 **HSMBUILD_DISPATCHER_GLIBMM**                Enable GLibmm dispatcher
 **HSMBUILD_DISPATCHER_STD**                   Enable std::thread based dispatcher (default ON)
@@ -109,6 +110,19 @@ Options can be applied when running cmake:
 .. code-block::  bash
 
    cmake -DHSMBUILD_PLATFORM=posix -DHSMBUILD_TESTS=OFF -DHSMBUILD_EXAMPLES=OFF ..
+
+.. _gettingstarted-build-options-pic:
+
+**HSMBUILD_PIC** controls whether the hsmcpp libraries (core and dispatchers) are compiled with position independent
+code (*-fPIC*). It is ON by default, so the static libraries can be linked into shared libraries (for example a plugin).
+Turn it OFF only when the libraries are linked into non-PIC executables and you want to avoid the small size and speed
+overhead of PIC code, for example on a resource constrained target:
+
+.. code-block::  bash
+
+   cmake -DHSMBUILD_PIC=OFF ..
+
+The Conan recipe maps its *fPIC* option to **HSMBUILD_PIC**.
 
 
 .. _gettingstarted-hello-world:

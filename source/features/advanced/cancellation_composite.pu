@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+
+state S #LightGreen
+[*] --> S
+S --> P : E1
+state P {
+    state A
+    [*] --> A
+    --
+    state B
+    note right of B : onEntering() returns false
+    [*] --> B
+}
+
+@enduml

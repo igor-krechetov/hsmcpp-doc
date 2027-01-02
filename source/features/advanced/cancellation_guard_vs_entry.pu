@@ -1,0 +1,23 @@
+@startuml
+left to right direction
+
+state "Condition (guard)" as G {
+    state "A" as G_A
+    state "B" as G_B
+    state "C" as G_C #LightGreen
+    [*] --> G_A
+    G_A --> G_B : E1 [false]
+    G_A --> G_C : E1
+}
+
+state "Entry callback" as E {
+    state "A" as E_A #LightGreen
+    state "B" as E_B
+    note right of E_B : onEntering() returns false
+    state "C" as E_C #LightGreen
+    [*] --> E_A
+    E_A --> E_B : E1
+    E_A --> E_C : E1
+}
+
+@enduml

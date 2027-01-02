@@ -38,3 +38,4 @@ transitions:
    parallel/parallel
    timers/timers
    variant/variant
+   advanced/advanced

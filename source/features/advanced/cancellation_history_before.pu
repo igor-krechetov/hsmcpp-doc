@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+
+state S #LightGreen
+[*] --> S
+S --> H : RESUME
+
+state P {
+    state X
+    state Y
+    Y : <b><color:#C00000>onEntering(): return false;</color></b>
+    [*] --> X
+    X --> Y : NEXT
+    state "H" as H <<history>>
+}
+
+note bottom of P
+  <b>Before RESUME:</b> S is active.
+  History of P: <b>Y</b> (recorded when P was left)
+end note
+
+@enduml

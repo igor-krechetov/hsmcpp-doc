@@ -1,0 +1,23 @@
+@startuml
+left to right direction
+
+state S #LightGreen
+[*] --> S
+S --> H : RESUME
+
+state P {
+    state X
+    state Y
+    Y : <b><color:#C00000>onEntering(): return false;</color></b>
+    [*] --> X
+    X --> Y : NEXT
+    state "H" as H <<history>>
+}
+
+note bottom of P
+  <b>After RESUME:</b> restoring Y was rejected,
+  S is restored. History of P is <b>still Y</b>,
+  so the next RESUME can try again
+end note
+
+@enduml

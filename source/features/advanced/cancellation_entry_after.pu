@@ -1,0 +1,18 @@
+@startuml
+left to right direction
+
+state Idle
+state Heating
+state Logging #LightGreen
+
+[*] --> Idle
+Idle --> Heating : START <b><color:#C00000>[isSupplyOk() == true]</color></b>
+Idle --> Logging : START
+
+note bottom of Logging
+  <b>Condition, after START:</b>
+  the transition to Heating is not started,
+  only Logging is active
+end note
+
+@enduml

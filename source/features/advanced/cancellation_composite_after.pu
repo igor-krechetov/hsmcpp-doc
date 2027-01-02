@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+
+state S
+[*] --> S
+S --> P : E1
+state P {
+    state A #LightGreen
+    [*] --> A
+    --
+    state B #Salmon
+    B : <b><color:#C00000>onEntering(): return false;</color></b>
+    [*] --> B
+}
+
+note bottom of S
+  <b>After E1:</b> A was entered, B rejected.
+end note
+
+@enduml

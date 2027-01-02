@@ -60,3 +60,15 @@ format specification. Here is an example from Qt Creator:
 .. note:: It's important to understand that all transitions and callbacks are executed on a single thread.
           If you need actual parallel execution of multiple state machines then you would need to create
           multiple event dispatchers and handle such machines separately.
+
+
+..
+   TODO: placeholder, uncomment when the section is written.
+
+   Corner cases
+   ============
+
+   -  one event matching transitions in multiple parallel states;
+   -  execution order of callbacks between parallel states;
+   -  transition cancelled in one of the parallel states (link to
+      :ref:`features-advanced-cancellation`).
