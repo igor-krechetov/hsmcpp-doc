@@ -1,4 +1,4 @@
-docutils==0.23.0 # sphinx 9.2.0 requires <0.24; myst-parser 5.2.1 requires <0.24
+docutils==0.23.1 # sphinx 9.2.0 requires <0.24; myst-parser 5.2.1 requires <0.24
 
 sphinx_rtd_theme==3.1.1
 
